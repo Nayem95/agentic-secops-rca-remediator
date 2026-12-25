@@ -441,6 +441,12 @@ def main() -> None:
     parser.add_argument("--results-dir", type=Path, default=Path("evaluation/results"))
     parser.add_argument("--output", type=Path, default=None, help="Optional override for summary CSV path.")
     parser.add_argument("--external-jsonl", type=Path, default=None, help="Optional converted LogHub/CIC-IDS2017 JSONL.")
+    parser.add_argument(
+        "--dataset",
+        choices=["loghub", "cicids"],
+        default=None,
+        help="Optional public dataset shortcut (expects data/external_loghub_linux.jsonl or data/external_cicids2017.jsonl).",
+    )
     parser.add_argument("--max-events", type=int, default=None, help="Optional cap per split for quick checks.")
     args = parser.parse_args()
 
@@ -448,11 +454,17 @@ def main() -> None:
     base_train = load_jsonl(args.data_dir / "train_logs.jsonl")
     base_std = load_jsonl(args.data_dir / "test_standard.jsonl")
     base_drift = load_jsonl(args.data_dir / "test_drift.jsonl")
-    ext_events = (
-        load_jsonl(args.external_jsonl)
-        if args.external_jsonl and args.external_jsonl.exists()
-        else None
-    )
+
+    dataset_map = {
+        "loghub": args.data_dir / "external_loghub_linux.jsonl",
+        "cicids": args.data_dir / "external_cicids2017.jsonl",
+    }
+    ext_path = args.external_jsonl or (dataset_map[args.dataset] if args.dataset else None)
+    ext_events = load_jsonl(ext_path) if ext_path and ext_path.exists() else None
+    if args.dataset and ext_events is None:
+        raise FileNotFoundError(
+            f"Public dataset JSONL not found: {ext_path}. Convert raw data first using data/loaders/public_loaders.py."
+        )
 
     save_pb = Path("playbooks/generated") if args.mode == "live" else None
     all_rows: list[dict[str, object]] = []
@@ -477,8 +489,8 @@ def main() -> None:
                 "test_standard": list(base_std),
                 "test_drift": list(base_drift),
             }
-        if ext_events is not None and args.external_jsonl is not None:
-            splits[args.external_jsonl.stem] = list(ext_events)
+        if ext_events is not None and ext_path is not None:
+            splits[ext_path.stem] = list(ext_events)
         if args.max_events:
             splits = {k: v[: args.max_events] for k, v in splits.items()}
 
@@ -512,6 +524,8 @@ def main() -> None:
 
     if args.output is not None:
         summary_path = args.output
+    elif args.dataset is not None:
+        summary_path = args.results_dir / "public_benchmark_summary.csv"
     elif args.mode == "mock":
         summary_path = args.results_dir / "mock_smoke_summary.csv"
     elif args.mode == "offline":

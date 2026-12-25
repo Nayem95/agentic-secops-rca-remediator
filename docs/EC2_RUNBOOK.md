@@ -32,10 +32,10 @@ nano .env   # Paste GOOGLE_API_KEY and verify GEMINI_MODEL=gemini-2.5-flash
 make data
 make validate-data
 ```
-*(Optional)* Download `Linux_2k.log` from LogHub and/or a CIC-IDS2017 CSV into `data/raw/` (see `data/raw/README.md`) and convert them:
+*(Optional — Public Dataset Cross-Domain Workflow, 2 commands):* Download `Linux_2k.log` from LogHub (or a CIC-IDS2017 CSV) into `data/raw/` (see `data/raw/README.md`), then run:
 ```bash
 python -m data.loaders.public_loaders --dataset loghub --input data/raw/loghub/Linux_2k.log --output data/external_loghub_linux.jsonl --max-events 300
-python -m data.loaders.public_loaders --dataset cicids2017 --input data/raw/cicids2017/Wednesday-workingHours.pcap_ISCX.csv --output data/external_cicids2017.jsonl --max-events 300
+make public-baseline   # Writes evaluation/results/public_benchmark_summary.csv
 ```
 
 ## 5. Run Live 3-Trial Benchmark, Sweep & Plots

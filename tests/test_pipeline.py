@@ -26,6 +26,7 @@ from evaluation.metrics import (
     prevalence_weighted_call_reduction,
     ranking_and_calibration_metrics,
 )
+from evaluation.render_report import END_MARKER, START_MARKER, update_readme
 from evaluation.threshold_sweep import run_sweep
 
 
@@ -235,3 +236,65 @@ def test_public_dataset_loaders(tmp_path: Path) -> None:
     assert len(ev_cic) == 2
     assert ev_cic[0].is_anomaly is False
     assert ev_cic[1].attack_category == "api_dos_latency"
+    assert "label=" not in ev_cic[1].raw_log.lower()
+    assert ev_lh[0].rule_level == 0
+    assert ev_cic[1].rule_level == 0
+
+
+def test_readme_katex_and_mermaid_integrity() -> None:
+    readme = Path("README.md").read_text(encoding="utf-8")
+    # Ensure no unescaped braces inside \pi \in {...} KaTeX expressions
+    assert r"\pi \in {" not in readme
+    assert r"\pi \in \{" in readme
+    assert "```mermaid" in readme
+    assert readme.count("```mermaid") == 1
+    assert START_MARKER in readme and END_MARKER in readme
+
+
+def test_render_report_safe_noop_and_temp_csv(tmp_path: Path) -> None:
+    import json
+
+    readme_copy = tmp_path / "README.md"
+    initial = f"# Demo\n\n{START_MARKER}\nPending\n{END_MARKER}\n"
+    readme_copy.write_text(initial, encoding="utf-8")
+
+    # Safe no-op when live CSV is absent
+    empty_results = tmp_path / "empty_results"
+    empty_results.mkdir()
+    assert update_readme(readme_copy, empty_results) is False
+    assert readme_copy.read_text(encoding="utf-8") == initial
+
+    # Accurate formatting when given a temporary test CSV + metadata
+    res_dir = tmp_path / "results"
+    res_dir.mkdir()
+    (res_dir / "benchmark_summary.csv").write_text(
+        "split,system,n_trials,n_events,f1_mean,f1_std,macro_f1_mean,macro_f1_std,fpr_mean,fpr_std,llm_call_reduction_pct_mean,llm_call_reduction_pct_std,mean_latency_ms_mean,mean_latency_ms_std\n"
+        "test_standard,static_regex,3,100,0.80,0.01,0.75,0.01,0.12,0.01,100.0,0.0,0.5,0.05\n"
+        "test_standard,hybrid_ml_adk,3,100,0.95,0.01,0.93,0.01,0.02,0.005,72.0,1.5,120.0,8.0\n"
+        "test_drift,static_regex,3,100,0.40,0.02,0.35,0.02,0.15,0.01,100.0,0.0,0.5,0.05\n"
+        "test_drift,hybrid_ml_adk,3,100,0.90,0.01,0.88,0.01,0.03,0.005,40.0,1.2,240.0,10.0\n",
+        encoding="utf-8",
+    )
+    (res_dir / "run_metadata.json").write_text(
+        json.dumps(
+            {
+                "os": "Linux-test",
+                "vcpu_count": 2,
+                "ram_gb": 4.0,
+                "python_version": "3.11.9",
+                "model_name": "gemini-2.5-flash",
+                "ansible_playbook": "ansible-playbook 2.17",
+                "trials": 3,
+                "base_seed": 42,
+                "confidence_threshold": 0.85,
+                "mode": "test",
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert update_readme(readme_copy, res_dir) is True
+    updated = readme_copy.read_text(encoding="utf-8")
+    assert "0.900 ± 0.010" in updated
+    assert "72.0%" in updated
+    assert "gemini-2.5-flash" in updated
+    assert "Key Empirical Findings" in updated

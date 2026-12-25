@@ -2,7 +2,10 @@
 
 [![CI](https://github.com/Nayem95/agentic-secops-rca-remediator/actions/workflows/ci.yml/badge.svg)](https://github.com/Nayem95/agentic-secops-rca-remediator/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![Google ADK](https://img.shields.io/badge/Google%20ADK-Gemini%202.5%20Flash-4285F4.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
+
+**Author:** Md. Julker Nine | **Repository:** [github.com/Nayem95/agentic-secops-rca-remediator](https://github.com/Nayem95/agentic-secops-rca-remediator)
 
 A reproducible, clean-room empirical benchmark comparing **Static Regex SIEM rules**, **Classical/Unsupervised ML baselines**, **Pure LLM Agents (Google ADK / Gemini 2.5 Flash)**, and a **Two-Tier Hybrid ML-Gated Agentic SecOps Pipeline** across alert fatigue, concept-drift resilience, cost-latency efficiency, and policy-verified Ansible remediation.
 
@@ -14,14 +17,14 @@ A reproducible, clean-room empirical benchmark comparing **Static Regex SIEM rul
 
 ```mermaid
 flowchart LR
-    A["Multi-Source Telemetry<br/>(Wazuh-Style FinTech / LogHub / CIC-IDS2017)"] --> B["Tier-1 ML Triage Router<br/>(XGBoost / RF / LogReg / IsoForest)"]
-    B --> C{"Benign &<br/>p(benign) >= τ (0.85)?"}
-    C -- "Yes (Fast Path)" --> D["Local Allow / Suppress<br/>(0 LLM Calls)"]
-    C -- "No (Attack or Uncertain)" --> E["Tier-2 Google ADK Agent<br/>(Gemini 2.5 Flash)"]
-    E --> F["Structured RCA +<br/>MITRE ATT&CK Mapping"]
-    F --> G["Multi-Stage Playbook Verifier<br/>(YAML + Policy + Actionability + Grounding + ansible --syntax-check)"]
-    G -- "Fail (1-shot retry)" --> E
-    G -- "Pass" --> H["Verified Ansible Playbook<br/>(hosts: localhost dry-run safe)"]
+    A["Telemetry<br/>(Wazuh / LogHub / CIC-IDS2017)"] --> B["Tier-1 XGBoost Gate<br/>(p(benign) >= tau)"]
+    B -- "Yes (Fast Path)" --> C["Local Benign Exit<br/>(Zero LLM Cost)"]
+    B -- "No (Attack or Uncertain)" --> D["Escalate to Tier-2 Google ADK<br/>(Gemini 2.5 Flash)"]
+    D --> E["RCA + MITRE ATT&CK<br/>+ Ansible YAML"]
+    E --> F["Multi-Stage Verifier<br/>(Policy + Grounding + ansible --syntax-check)"]
+    F -- "Fail" --> G["1-Shot Self-Correction Retry"]
+    G --> D
+    F -- "Pass" --> H["Verified Playbook<br/>(hosts: localhost)"]
 ```
 
 ---
@@ -30,7 +33,9 @@ flowchart LR
 
 - **RQ1 (Detection & Alert Fatigue):** Compared with static SIEM regex rules and pure ML baselines, how does a Two-Tier Hybrid ML + Google ADK pipeline improve Precision, Recall, F1-Score, and False Positive Rate (FPR) on telemetry containing realistic benign hard negatives?
 - **RQ2 (Concept-Drift Resilience):** Under unseen obfuscated and low-and-slow attack mutations (`test_drift.jsonl`), how sharply do static regex and bag-of-words ML degrade compared with the semantic Tier-2 Agentic tier?
-- **RQ3 (Remediation Reliability & Cost-Latency Trade-off):** What fraction of agent-generated Ansible playbooks pass **security policy assertions**, **non-trivial actionability & grounding checks** (rejecting `debug`-only no-ops), and **`ansible-playbook --syntax-check`** on first pass vs. after a 1-shot retry? How does sweeping $\tau \in [0.50, 0.99]$ shape the Pareto frontier, and what are the **prevalence-weighted LLM savings** at realistic enterprise SOC base rates ($\pi \in \{1\%, 5\%, 10\%\}$)?
+- **RQ3 (Remediation Reliability & Cost-Latency Trade-off):** What fraction of agent-generated Ansible playbooks pass **security policy assertions**, **non-trivial actionability & grounding checks** (rejecting `debug`-only no-ops), and **`ansible-playbook --syntax-check`** on first pass vs. after a 1-shot retry? How does sweeping $\tau \in [0.50, 0.99]$ shape the Pareto frontier, and what are the **prevalence-weighted LLM savings** at $\pi \in \{1\%, 5\%, 10\%\}$?
+
+*(Note: `40%` represents the balanced benchmark split for detection evaluation, while `1%`, `5%`, and `10%` represent realistic enterprise SOC attack base rates.)*
 
 ---
 
@@ -53,7 +58,7 @@ agentic-secops-rca-remediator/
 ├── agents/
 │   ├── baseline_regex.py           # Baseline 1: Static SIEM regex rules
 │   ├── baseline_ml.py              # Baseline 2: LogReg, RF, XGBoost, IsolationForest
-│   ├── tools.py                    # Multi-stage YAML + security policy + ansible --syntax-check verifier
+│   ├── tools.py                    # Multi-stage YAML + policy + actionability + grounding + ansible verifier
 │   ├── secops_agent.py             # Tier-2 Google ADK agent + 1-shot self-correction loop
 │   └── hybrid_pipeline.py          # Explicit Tier-1 -> confidence gate -> Tier-2 router
 ├── data/
@@ -61,9 +66,10 @@ agentic-secops-rca-remediator/
 │   ├── generate_logs.py            # Synthetic Wazuh FinTech generator + leakage validator
 │   └── loaders/public_loaders.py   # LogHub Linux & CIC-IDS2017 CSV adapters
 ├── evaluation/
-│   ├── metrics.py                  # Classification, p50/p95 latency, exact McNemar test
-│   ├── run_benchmark.py            # 3-trial runner (live / offline / isolated mock)
-│   ├── threshold_sweep.py          # Zero-API-cost Pareto sweep over τ ∈ [0.50, 0.99]
+│   ├── metrics.py                  # Classification, Macro-F1, MITRE, ECE, bootstrap CI, McNemar
+│   ├── run_benchmark.py            # 3-trial runner (live / offline / public / isolated mock)
+│   ├── threshold_sweep.py          # Zero-API-cost Pareto sweep over tau in [0.50, 0.99]
+│   ├── render_report.py            # Updates README results block strictly from live CSV/JSON outputs
 │   └── plot_results.py             # 300 DPI Matplotlib charts
 ├── tests/test_pipeline.py          # Offline unit & integration tests
 ├── docs/
@@ -80,6 +86,7 @@ agentic-secops-rca-remediator/
 ## Quickstart
 
 ### 1. Local Offline Setup & Verification
+
 ```bash
 git clone https://github.com/Nayem95/agentic-secops-rca-remediator.git
 cd agentic-secops-rca-remediator
@@ -91,13 +98,21 @@ make test         # Runs pytest suite offline
 ```
 
 ### 2. Live 3-Trial Benchmark (AWS EC2 Recommended)
+
 ```bash
 cp .env.example .env
 # Add your GOOGLE_API_KEY in .env (never commit .env)
 make benchmark    # Generates live CSVs, per-event predictions, McNemar p-values, metadata
-make sweep        # Computes Pareto frontier across τ ∈ [0.50, 0.99]
+make sweep        # Computes Pareto frontier across tau in [0.50, 0.99]
 make plot         # Generates 300 DPI charts in evaluation/results/
+make report       # Auto-updates README.md results block from real CSV/JSON outputs
 make note         # Compiles docs/technical_note.tex -> docs/technical_note.pdf
+```
+
+### 3. Public Dataset Baseline (Optional Cross-Domain Validation)
+
+```bash
+make public-baseline   # Evaluates converted LogHub Linux or CIC-IDS2017 sample slices
 ```
 
 See [`docs/EC2_RUNBOOK.md`](docs/EC2_RUNBOOK.md) for the full AWS EC2 `t3.medium` setup, public dataset commands (LogHub & CIC-IDS2017), and cost-control checklist.
@@ -106,11 +121,21 @@ See [`docs/EC2_RUNBOOK.md`](docs/EC2_RUNBOOK.md) for the full AWS EC2 `t3.medium
 
 ## Experimental Results
 
-*Status:* **Awaiting live AWS EC2 execution.** No projected numbers are listed here. After running `make benchmark && make sweep && make plot`, insert the generated values from `evaluation/results/benchmark_summary.csv`, `evaluation/results/ablation_summary.csv`, `evaluation/results/prevalence_projection.csv`, `evaluation/results/statistical_tests.json`, and `evaluation/results/run_metadata.json`, along with the four 300 DPI plots:
+<!-- RESULTS_START -->
+*Status:* **Awaiting live AWS EC2 execution.** No projected or hardcoded numbers are listed here.
+
+### Reproducibility Spec (auto-populated from `evaluation/results/run_metadata.json`)
+- **Hardware / OS:** *Pending live run (target: AWS EC2 `t3.medium`, 2 vCPU, 4 GiB RAM, Ubuntu 24.04 LTS)*
+- **Python / Model Version:** *Pending live run (target: Python 3.11+, `gemini-2.5-flash`)*
+- **Trial Count:** `3 trials, Mean ± Std`
+- **Sample Sizes:** `train = 900`, `test_standard = 300`, `test_drift = 180` (+ optional public dataset slice)
+
+After running `make benchmark && make sweep && make plot && make report`, this section is updated automatically from `evaluation/results/benchmark_summary.csv`, `evaluation/results/ablation_summary.csv`, `evaluation/results/prevalence_projection.csv`, `evaluation/results/statistical_tests.json`, and `evaluation/results/run_metadata.json`, along with the four 300 DPI plots:
 - `evaluation/results/f1_drift_comparison.png`
 - `evaluation/results/latency_cost_tradeoff.png`
 - `evaluation/results/pareto_threshold_sweep.png`
 - `evaluation/results/calibration_and_ablation.png`
+<!-- RESULTS_END -->
 
 ---
 

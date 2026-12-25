@@ -1,4 +1,4 @@
-.PHONY: help setup data validate-data train-ml baseline test lint benchmark benchmark-offline sweep plot note clean
+.PHONY: help setup data validate-data train-ml baseline public-baseline test lint benchmark benchmark-offline sweep plot report note clean
 
 PYTHON ?= python3
 VENV ?= .venv
@@ -15,10 +15,12 @@ help:
 	@echo "  make validate-data     Verify schema, class balance, and zero template leakage"
 	@echo "  make train-ml          Train Tier-1 ML models (XGBoost, RF, LogReg, IsolationForest)"
 	@echo "  make baseline          Run offline baselines (Static Regex + Pure ML) on std & drift"
+	@echo "  make public-baseline   Run offline baseline on converted LogHub/CIC-IDS2017 slice"
 	@echo "  make benchmark         Run full 4-way 3-trial benchmark (requires GOOGLE_API_KEY)"
 	@echo "  make benchmark-offline Run smoke benchmark using regex+ML+mock (dry-run only; tagged mock)"
 	@echo "  make sweep             Run Tier-1 confidence threshold Pareto sweep"
 	@echo "  make plot              Generate 300 DPI publication-grade figures"
+	@echo "  make report            Update README.md results block strictly from real CSV/JSON outputs"
 	@echo "  make test              Run pytest suite (works offline, no API key needed)"
 	@echo "  make lint              Run ruff lint checks"
 	@echo "  make note              Compile docs/technical_note.tex to PDF (requires pdflatex)"
@@ -42,6 +44,9 @@ train-ml:
 baseline:
 	$(PYTHON) evaluation/run_benchmark.py --mode offline --trials $(Trials) --seed $(SEED)
 
+public-baseline:
+	$(PYTHON) evaluation/run_benchmark.py --mode offline --dataset loghub --trials $(Trials) --seed $(SEED)
+
 benchmark:
 	$(PYTHON) evaluation/run_benchmark.py --mode live --trials $(Trials) --seed $(SEED)
 
@@ -53,6 +58,9 @@ sweep:
 
 plot:
 	$(PYTHON) evaluation/plot_results.py
+
+report:
+	$(PYTHON) evaluation/render_report.py
 
 test:
 	pytest -v
