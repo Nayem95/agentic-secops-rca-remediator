@@ -1,0 +1,56 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+credentials.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Generated models & caches
+artifacts/
+models/
+*.joblib
+*.pkl
+*.ubj
+
+# Raw downloaded public datasets (keep loaders & sample instructions)
+data/raw/loghub/*
+data/raw/cicids2017/*
+!data/raw/loghub/.gitkeep
+!data/raw/cicids2017/.gitkeep
+
+# Temporary playbooks / ansible retry files
+*.retry
+playbooks/generated/*.yml
+!playbooks/generated/.gitkeep
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# LaTeX build artifacts
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.bbl
+docs/*.blg
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.synctex.gz

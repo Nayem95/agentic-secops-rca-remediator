@@ -1,0 +1,104 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{Two-Tier Hybrid ML and Agentic AI Triage for Concept-Drift Resilient SecOps RCA and Verified Auto-Remediation}
+
+\author{
+\IEEEauthorblockN{Md. Julker Nine}
+\IEEEauthorblockA{Independent Security Engineering Research\\
+GitHub: \url{https://github.com/Nayem95/agentic-secops-rca-remediator}}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Static SIEM regex rules suffer from elevated false positive rates (alert fatigue) on benign operational noise and collapse under obfuscated attack mutations (concept drift). Conversely, forwarding every raw telemetry record directly to a large language model (LLM) incurs prohibitive latency and token cost. We present a clean-room, reproducible benchmark evaluating a Two-Tier Hybrid SecOps pipeline that gates deterministic benign events using a local Tier-1 XGBoost classifier ($p(\text{benign}) \ge \tau$) while escalating suspected or uncertain events to a Tier-2 Google ADK agent (\texttt{gemini-2.5-flash}) for semantic root-cause analysis (RCA), MITRE ATT\&CK mapping, and multi-stage verified Ansible remediation. \emph{[Insert final 3-trial Mean $\pm$ Std headline results after live AWS EC2 execution.]}
+\end{abstract}
+
+\begin{IEEEkeywords}
+SecOps, Agentic AI, Concept Drift, Alert Fatigue, Automated Remediation, Ansible Verification, Cost-Latency Trade-off
+\end{IEEEkeywords}
+
+\section{Problem Formulation \& Research Questions}
+Enterprise payment and cloud infrastructures generate heterogeneous telemetry across authentication, ingress proxy, application API, and file-integrity layers. We investigate three empirical research questions:
+\begin{itemize}
+  \item \textbf{RQ1 (Detection \& Alert Fatigue):} How do Precision, Recall, F1-Score, and False Positive Rate (FPR) compare across static regex, ML classifiers, Pure ADK, and Two-Tier Hybrid pipelines when realistic benign hard negatives are present?
+  \item \textbf{RQ2 (Concept-Drift Resilience):} How severely do static rules and bag-of-words ML degrade under unseen obfuscated and low-and-slow attack mutations compared with semantic agentic analysis?
+  \item \textbf{RQ3 (Remediation Safety \& Cost-Latency Trade-off):} What percentage of generated Ansible playbooks pass both security policy assertions and \texttt{ansible-playbook --syntax-check} on first pass vs.\ after a 1-shot retry, and how does threshold $\tau \in [0.50, 0.99]$ define the Pareto frontier?
+\end{itemize}
+
+\section{Related Work}
+Public telemetry benchmarks such as \textsc{LogHub}~\cite{he2020loghub} and intrusion flow corpora such as \textsc{CIC-IDS2017}~\cite{sharafaldin2018cicids} underpin modern empirical security evaluation. Sequential log anomaly detectors such as \textsc{DeepLog}~\cite{du2017deeplog} and gradient-boosted tabular classifiers such as \textsc{XGBoost}~\cite{chen2016xgboost} achieve strong in-distribution accuracy at low inference cost, yet degrade under shifted attack templates and provide limited root-cause context. Open-source SIEM platforms such as Wazuh~\cite{wazuhdocs} rely largely on rule levels mapped to taxonomies like MITRE ATT\&CK~\cite{strom2018mitre}, leaving alert fatigue and manual remediation unresolved. Finally, because confidence-based routing directly trusts classifier probabilities, probability calibration measured via Expected Calibration Error (ECE)~\cite{guo2017calibration} is essential to guarantee safe cost-accuracy trade-offs.
+
+\section{System Architecture}
+The pipeline evaluates four configurations on identical splits: (1) Static Regex SIEM rules, (2) a Tier-1 ML suite (\texttt{LogisticRegression}, \texttt{RandomForest}, \texttt{XGBoost}, and unsupervised \texttt{IsolationForest}), (3) Pure Google ADK processing every event, and (4) the Proposed Two-Tier Hybrid Router. Under the Hybrid Router, an event is processed locally only when Tier-1 predicts \texttt{benign} with probability $p(\text{benign}) \ge \tau$ (default $\tau = 0.85$). All predicted attacks and uncertain events escalate to Tier-2 for structured JSON RCA, MITRE ATT\&CK tagging, and idempotent Ansible YAML generation restricted to \texttt{hosts: localhost}.
+
+Generated playbooks undergo multi-stage verification: (i) YAML schema validation, (ii) clean-room security policy assertions (blocking \texttt{hosts: all}, destructive shell commands, \texttt{chmod 777}, wildcard rules, and hardcoded secrets), (iii) \emph{actionability \& grounding checks} (rejecting \texttt{debug}-only no-ops and scoring \texttt{src\_ip}/action grounding), (iv) \texttt{ansible-playbook --syntax-check}, and (v) optional \texttt{ansible-lint}. Failures trigger a single self-correction retry using the exact diagnostic errors.
+
+\section{Experimental Setup}
+All experiments use clean-room, NDA-safe synthetic FinTech Wazuh-style telemetry (RFC~5737 documentation IPs, mock hostnames) with \emph{disjoint} host/IP pools across \texttt{train} (900 events), \texttt{test\_standard} (300 events including 40 benign hard negatives), and \texttt{test\_drift} (180 events including 40 hard negatives and 100 unseen obfuscated attacks). Adapters for public \textsc{LogHub} and \textsc{CIC-IDS2017} corpora are included for cross-domain validation.
+\begin{itemize}
+  \item \textbf{Hardware/OS:} \emph{[Record from \texttt{run\_metadata.json} (target: AWS EC2 t3.medium, 2 vCPU, 4 GiB RAM, Ubuntu 24.04 LTS).]}
+  \item \textbf{Protocol:} 3 independent trials (with optional \texttt{--resample-per-trial} dataset seeds) reported as Mean $\pm$ Std across binary F1, 6-class Macro-F1, MITRE exact-match accuracy, ROC-AUC, PR-AUC, ECE, feature-group ablation, prevalence-weighted SOC savings ($\pi \in \{1\%, 5\%, 10\%, 40\%\}$), latency percentiles (p50/p95), exact McNemar tests, and 1{,}000-resample paired bootstrap 95\% F1 confidence intervals.
+  \item \textbf{Shortcut-Leakage Audit:} Benign hard negatives intentionally overlap stealth concept-drift attacks in \texttt{rule\_level} and \texttt{status\_code}; the generator enforces \texttt{rule\_level} rank-AUC $\le 0.80$ on \texttt{test\_drift}.
+\end{itemize}
+
+\section{Empirical Results}
+\emph{[Populate Table~\ref{tab:summary} strictly from \texttt{evaluation/results/benchmark\_summary.csv} after live AWS EC2 execution. Do not insert projected values.]}
+
+\begin{table}[t]
+\centering
+\caption{Live 3-Trial Benchmark Summary (Mean $\pm$ Std)}
+\label{tab:summary}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+System & F1 (Std) & F1 (Drift) & FPR (\%) & LLM Red. (\%) \\
+\midrule
+Static Regex & -- & -- & -- & 100.0 \\
+XGBoost (ML) & -- & -- & -- & 100.0 \\
+Pure ADK & -- & -- & -- & 0.0 \\
+Hybrid ML+ADK & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% Uncomment after running `make plot` on live EC2 outputs:
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=\columnwidth]{../evaluation/results/f1_drift_comparison.png}
+%   \caption{Detection F1-score and False Positive Rate across standard and concept-drift telemetry.}
+%   \label{fig:f1}
+% \end{figure}
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=\columnwidth]{../evaluation/results/pareto_threshold_sweep.png}
+%   \caption{Pareto frontier trading LLM API call reduction against concept-drift F1.}
+%   \label{fig:pareto}
+% \end{figure}
+
+\section{Limitations \& Future Work}
+\begin{enumerate}
+  \item \textbf{Single-Event Scope:} Multi-hop lateral movement spans sequences of events across hosts; combining temporal graph correlation (e.g., GNNs) with agentic RCA is a direct M.Sc.\ extension.
+  \item \textbf{Static Verification Gap:} Syntax and policy checks do not guarantee runtime idempotency; ephemeral Docker/microVM sandbox execution (\texttt{--check --diff}) is planned next.
+  \item \textbf{Kernel Telemetry:} Pairing application logs with eBPF syscall streams (Tetragon/bpftrace) mitigates userspace log evasion.
+\end{enumerate}
+
+\section*{Reproducibility Statement}
+All code, deterministic seeds, dataset validators, Docker/Makefile targets, and CI tests are released under the MIT license at \url{https://github.com/Nayem95/agentic-secops-rca-remediator}.
+
+\begin{thebibliography}{7}
+\bibitem{he2020loghub} S.~He, J.~Zhu, P.~He, and M.~R.~Lyu, ``Loghub: A large collection of system log datasets towards automated log analytics,'' \emph{arXiv preprint arXiv:2008.06448}, 2020.
+\bibitem{sharafaldin2018cicids} I.~Sharafaldin, A.~H.~Lashkari, and A.~A.~Ghorbani, ``Toward generating a new intrusion detection dataset and intrusion traffic characterization,'' in \emph{Proc. ICISSP}, 2018, pp.~108--116.
+\bibitem{du2017deeplog} M.~Du, F.~Li, G.~Zheng, and V.~Srikumar, ``DeepLog: Anomaly detection and diagnosis from system logs through deep learning,'' in \emph{Proc. ACM CCS}, 2017, pp.~1285--1298.
+\bibitem{chen2016xgboost} T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. ACM SIGKDD}, 2016, pp.~785--794.
+\bibitem{guo2017calibration} C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q.~Weinberger, ``On calibration of modern neural networks,'' in \emph{Proc. ICML}, 2017, pp.~1321--1330.
+\bibitem{strom2018mitre} B.~E.~Strom \emph{et al.}, ``MITRE ATT\&CK: Design and philosophy,'' The MITRE Corporation, Tech. Rep., 2018.
+\bibitem{wazuhdocs} Wazuh Inc., ``Wazuh open source security platform documentation,'' \url{https://documentation.wazuh.com/}, 2026.
+\end{thebibliography}
+
+\end{document}
